@@ -1,6 +1,6 @@
-# 超星课表
+# timetable-SDUST
 
-基于学习通课程表构建的低网络要求且稳定的**移动端**课程表
+基于学习通课程表构建的低网络要求且稳定的**移动端**课程表，还添加了**查看考试，学分，空闲教室**功能。
 
 ## 如何使用
 
@@ -41,16 +41,5 @@
 #### 查看公选学分
 - [x] 已完成
 - 完成计划页显示教务提供的通选学分进度，课程明细可按学期和修读状态筛选。
-
-
-## 应用截图
-
-| 图1 应用开屏界面 | 图2 课程表界面 |
-|:---:|:---:|
-|![图1](https://github.com/user-attachments/assets/7752e03f-a3da-4bd4-b1d4-14117765dafc)|![图2](https://github.com/user-attachments/assets/9c270938-39b5-43fe-8e71-240cf62582ce)|
-| 图3 考试信息界面 | 图4 课程表中展示考试时间 |
-|![图3](https://github.com/user-attachments/assets/5028a6a9-0113-4322-8bd5-7327fc170f32)|![图4](https://github.com/user-attachments/assets/6b09435f-6526-487a-b8c5-122e75a73391)|
-| 图5 完成计划界面 | 图6 教室使用情况 |
-|![图5](https://github.com/user-attachments/assets/a0ec070f-72e9-46b9-884c-bcda2c03f82c)|![图4](https://github.com/user-attachments/assets/2303ad0d-2f3d-4201-8ef5-2324a4a07a1f)|
 
 
