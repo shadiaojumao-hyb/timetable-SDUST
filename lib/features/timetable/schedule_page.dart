@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/network/grade_service.dart';
+import '../../core/storage/exam_credentials.dart';
 import '../../core/storage/local_cache.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/countdown_text.dart';
@@ -23,10 +24,10 @@ final _timetableActionStyle = FilledButton.styleFrom(
 );
 
 class SchedulePage extends StatefulWidget {
-  const SchedulePage({super.key, this.service, this.onToggleTheme});
+  const SchedulePage({super.key, this.service, this.onThemeChanged});
 
   final ScheduleService? service;
-  final VoidCallback? onToggleTheme;
+  final ValueChanged<ThemeMode>? onThemeChanged;
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -34,7 +35,9 @@ class SchedulePage extends StatefulWidget {
 
 class _SchedulePageState extends State<SchedulePage> {
   int _selectedPage = 0;
-  final _academicService = GradeService();
+  GradeService _academicService = GradeService();
+  bool _hasAcademicData = false;
+  bool _loggingOut = false;
   final _planKey = GlobalKey<TrainingPlanPageState>();
   final _classroomKey = GlobalKey<ClassroomPageState>();
   bool _planOpened = false;
@@ -58,14 +61,101 @@ class _SchedulePageState extends State<SchedulePage> {
   @override
   void initState() {
     super.initState();
+    academicCacheRevision.addListener(_checkAcademicAccount);
     examCacheRevision.addListener(_loadExamSlots);
+    _checkAcademicAccount();
     _loadSavedConfigAndSchedule();
     _loadExamSlots();
+  }
+
+  Future<void> _checkAcademicAccount() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || _loggingOut) return;
+    final hasData = [
+      academicCacheAccountKey,
+      examCacheKey,
+      gradeCacheKey,
+      trainingPlanCacheKey,
+    ].any(prefs.containsKey);
+    if (hasData != _hasAcademicData) setState(() => _hasAcademicData = hasData);
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('退出教务登录？'),
+        content: const Text('将清除本机保存的教务账号、密码及教务缓存。已导入的课程表会保留。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('确认退出'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _loggingOut = true;
+      _selectedPage = 0;
+      _examOpened = _planOpened = _classroomOpened = false;
+      _examLoadVersion++;
+      _examSlots = [];
+    });
+    // Retire the old pages and their requests before deleting saved data.
+    _academicService.close();
+    _academicService = GradeService();
+    await WidgetsBinding.instance.endOfFrame;
+    var cleared = false;
+    try {
+      await Future.wait([
+        const ExamCredentialStore().clear(),
+        clearAcademicCache(),
+      ]);
+      cleared = true;
+    } catch (_) {
+      // Keep the logout action available for a retry if storage is unavailable.
+    }
+    if (!mounted) return;
+    setState(() {
+      _hasAcademicData = !cleared;
+      _loggingOut = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(cleared ? '已退出教务登录' : '未能清除全部登录信息，请重试')),
+    );
+  }
+
+  void _changeTheme(ThemeMode mode) {
+    widget.onThemeChanged?.call(mode);
+    final system = mode == ThemeMode.system;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(switch (mode) {
+            ThemeMode.system => '已跟随系统外观',
+            ThemeMode.light => '已切换至浅色模式',
+            ThemeMode.dark => '已切换至深色模式',
+          }),
+          action: system
+              ? null
+              : SnackBarAction(
+                  label: '跟随系统',
+                  onPressed: () => _changeTheme(ThemeMode.system),
+                ),
+        ),
+      );
   }
 
   /// 考试安排由“考试信息”页获取并缓存到本地，这里只读缓存，
   /// 切回课程表页时重新读取，以便展示最新考试占位。
   Future<void> _loadExamSlots() async {
+    if (_loggingOut) return;
     final version = ++_examLoadVersion;
     try {
       final data = await const LocalCache().readMap(examCacheKey);
@@ -103,6 +193,8 @@ class _SchedulePageState extends State<SchedulePage> {
 
   @override
   void dispose() {
+    academicCacheRevision.removeListener(_checkAcademicAccount);
+    _academicService.close();
     examCacheRevision.removeListener(_loadExamSlots);
     _showFocus.dispose();
     _weekPages.dispose();
@@ -253,7 +345,7 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   void _selectPage(int page) {
-    if (page == _selectedPage) return;
+    if (_loggingOut || page == _selectedPage) return;
     setState(() {
       _selectedPage = page;
       _examOpened |= page == 1;
@@ -339,6 +431,12 @@ class _SchedulePageState extends State<SchedulePage> {
               tooltip: '切换课表',
               onPressed: _changeScheduleUrl,
               icon: const Icon(Icons.link),
+            )
+          else if (_hasAcademicData)
+            IconButton(
+              tooltip: '退出登录',
+              onPressed: _logout,
+              icon: const Icon(Icons.logout),
             ),
           IconButton(
             tooltip: '刷新',
@@ -353,12 +451,17 @@ class _SchedulePageState extends State<SchedulePage> {
             },
             icon: const Icon(Icons.refresh),
           ),
-          if (widget.onToggleTheme != null)
+          if (widget.onThemeChanged != null)
             IconButton(
               tooltip: colors.brightness == Brightness.dark
                   ? '切换浅色模式'
                   : '切换深色模式',
-              onPressed: widget.onToggleTheme,
+              onPressed: () => _changeTheme(
+                colors.brightness == Brightness.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark,
+              ),
+              onLongPress: () => _changeTheme(ThemeMode.system),
               icon: Icon(
                 colors.brightness == Brightness.dark
                     ? Icons.light_mode_outlined

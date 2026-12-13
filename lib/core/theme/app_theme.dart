@@ -82,6 +82,11 @@ ThemeData campusTheme(Brightness brightness) {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    appBarTheme: AppBarThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+    ),
     extensions: [colors],
     cardTheme: CardThemeData(
       elevation: 0,

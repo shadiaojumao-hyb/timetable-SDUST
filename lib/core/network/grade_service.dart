@@ -24,6 +24,12 @@ class GradeService {
   bool get hasSession => _cookies.isNotEmpty;
   static const host = 'https://jwglxt.sdust.edu.cn';
 
+  void close() {
+    _dio.close(force: true);
+    _cookies.clear();
+    _sessionAccount = null;
+  }
+
   static String encodeLogin(
     String account,
     String password,

@@ -67,7 +67,14 @@ final academicCacheRevision = ValueNotifier(0);
 final examCacheRevision = ValueNotifier(0);
 Future<void>? _pendingAccountChange;
 
-Future<bool> bindAcademicCache(String account) {
+Future<bool> bindAcademicCache(String account) =>
+    _changeAcademicAccount(account);
+
+Future<void> clearAcademicCache() async {
+  await _changeAcademicAccount(null);
+}
+
+Future<bool> _changeAcademicAccount(String? account) {
   final previous = _pendingAccountChange;
   final change = previous == null
       ? _bindAcademicCache(account)
@@ -87,14 +94,20 @@ Future<bool> bindAcademicCache(String account) {
   return change;
 }
 
-Future<bool> _bindAcademicCache(String account) async {
+Future<bool> _bindAcademicCache(String? account) async {
   final prefs = await SharedPreferences.getInstance();
-  if (prefs.getString(academicCacheAccountKey) == account) return false;
+  if (account != null && prefs.getString(academicCacheAccountKey) == account) {
+    return false;
+  }
   const cache = LocalCache();
   for (final key in [gradeCacheKey, examCacheKey, trainingPlanCacheKey]) {
     await cache.remove(key);
   }
-  await prefs.setString(academicCacheAccountKey, account);
+  if (account == null) {
+    await prefs.remove(academicCacheAccountKey);
+  } else {
+    await prefs.setString(academicCacheAccountKey, account);
+  }
   academicCacheRevision.value++;
   return true;
 }

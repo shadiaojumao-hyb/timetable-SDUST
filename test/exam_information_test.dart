@@ -78,6 +78,36 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
   });
+  testWidgets('password visibility can be toggled with the keyboard open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2412);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await openPage(tester, InformationService());
+    final password = find.byType(TextField).last;
+    await tester.enterText(password, 'test-password');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 1050);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    await tester.tap(find.byTooltip('显示密码'));
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isFalse);
+    await tester.tap(find.byTooltip('隐藏密码'));
+    await tester.pump();
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    expect(
+      tester.widget<TextField>(password).controller!.text,
+      'test-password',
+    );
+    expect(tester.getBottomRight(find.text('登录并获取信息')).dy, lessThan(454));
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'remembered login fetches both sections and reuses cache after restart',
     (tester) async {

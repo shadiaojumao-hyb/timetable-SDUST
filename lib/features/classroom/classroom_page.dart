@@ -123,6 +123,7 @@ class ClassroomPageState extends State<ClassroomPage> {
       try {
         await service.login(saved.account, saved.password);
         final data = await service.fetchClassrooms(week: week);
+        if (!mounted) return null;
         await bindAcademicCache(saved.account);
         return data;
       } on LoginRequired {
@@ -138,12 +139,13 @@ class ClassroomPageState extends State<ClassroomPage> {
         credentials: _credentials,
         initialAccount: saved?.account ?? '',
         initialError: loginError,
-        description: '使用教务账号登录后查询教室使用情况。',
+        description: '查询教室空闲和占用情况',
         loadData: () async => {
           'classrooms': await service.fetchClassrooms(week: week),
         },
       ),
     );
+    if (!mounted) return null;
     if (result?['account'] case final String account) {
       await bindAcademicCache(account);
     }

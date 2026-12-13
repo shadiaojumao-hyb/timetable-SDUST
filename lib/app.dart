@@ -12,10 +12,11 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  static const _themeKey = 'campus_dark_mode';
+  // Older versions required a fixed brightness. Start with the system setting.
+  static const _themeKey = 'campus_theme_mode';
   static final _light = campusTheme(Brightness.light);
   static final _dark = campusTheme(Brightness.dark);
-  bool? _darkMode;
+  ThemeMode? _mode;
 
   @override
   void initState() {
@@ -25,17 +26,18 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _restoreTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getBool(_themeKey);
-    if (mounted && _darkMode == null && saved != null) {
-      setState(() => _darkMode = saved);
+    final saved = prefs.getString(_themeKey);
+    if (mounted && _mode == null) {
+      setState(
+        () => _mode = ThemeMode.values.asNameMap()[saved] ?? ThemeMode.system,
+      );
     }
   }
 
-  Future<void> _toggleTheme() async {
-    final next = !(_darkMode ?? false);
-    setState(() => _darkMode = next);
+  Future<void> _setTheme(ThemeMode next) async {
+    setState(() => _mode = next);
     final prefs = await SharedPreferences.getInstance();
-    if (_darkMode == next) await prefs.setBool(_themeKey, next);
+    if (_mode == next) await prefs.setString(_themeKey, next.name);
   }
 
   @override
@@ -45,8 +47,8 @@ class _MyAppState extends State<MyApp> {
       title: '课程助手',
       theme: _light,
       darkTheme: _dark,
-      themeMode: _darkMode == true ? ThemeMode.dark : ThemeMode.light,
-      home: SchedulePage(onToggleTheme: _toggleTheme),
+      themeMode: _mode ?? ThemeMode.system,
+      home: SchedulePage(onThemeChanged: _setTheme),
     );
   }
 }

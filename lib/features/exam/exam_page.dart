@@ -198,7 +198,7 @@ class ExamPageState extends State<ExamPage> {
               data['grades'] as Map<String, dynamic>,
             );
           }
-          if (data['exams'] != null) {
+          if (mounted && data['exams'] != null) {
             await _storage.writeMap(
               examCacheKey,
               data['exams'] as Map<String, dynamic>,
@@ -606,6 +606,8 @@ class AcademicLoginDialogState extends State<AcademicLoginDialog> {
   bool _busy = false;
   late String? _error = widget.initialError;
   bool _remember = false;
+  bool _showPassword = false;
+
   @override
   void dispose() {
     _account.dispose();
@@ -621,6 +623,7 @@ class AcademicLoginDialogState extends State<AcademicLoginDialog> {
     }
     setState(() {
       _busy = true;
+      _showPassword = false;
       _error = null;
     });
     try {
@@ -653,66 +656,79 @@ class AcademicLoginDialogState extends State<AcademicLoginDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+      contentPadding: const EdgeInsets.fromLTRB(22, 8, 22, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 22, 20),
       title: const Text('登录教务系统'),
       content: SizedBox(
         width: 360,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.description ??
-                    (widget.loadData == null
-                        ? '登录后获取成绩和结课考试安排，查询结果将保存在本机。'
-                        : '使用考试信息的教务账号登录后，查看培养方案和学分完成情况。'),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.description ??
+                  (widget.loadData == null ? '考试安排和成绩将缓存在本机' : '查看培养方案和学分进度'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _account,
-                enabled: !_busy,
-                decoration: const InputDecoration(
-                  labelText: '账号 / 学号',
-                  border: OutlineInputBorder(),
-                ),
-                textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _account,
+              enabled: !_busy,
+              decoration: const InputDecoration(
+                labelText: '账号 / 学号',
+                border: OutlineInputBorder(),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _password,
-                enabled: !_busy,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: '密码',
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _submit(),
-              ),
-              CheckboxListTile(
-                value: _remember,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('保存账号密码，下次自动登录'),
-                onChanged: _busy
-                    ? null
-                    : (value) => setState(() => _remember = value ?? false),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _password,
+              enabled: !_busy,
+              obscureText: !_showPassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: '密码',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: _showPassword ? '隐藏密码' : '显示密码',
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() => _showPassword = !_showPassword),
+                  icon: Icon(
+                    _showPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
                   ),
                 ),
-            ],
-          ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              value: _remember,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              horizontalTitleGap: 4,
+              title: const Text('记住密码，下次自动登录', style: TextStyle(fontSize: 14)),
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _remember = value ?? false),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
         ),
       ),
       actions: [
